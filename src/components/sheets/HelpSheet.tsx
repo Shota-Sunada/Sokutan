@@ -1,6 +1,17 @@
 import type { ReactNode } from 'react';
 import { Accordion, Anchor, Button, Kbd, List, Stack, Text, ThemeIcon } from '@mantine/core';
-import { IoBookOutline, IoContrastOutline, IoInformationCircleOutline, IoKeypadOutline, IoPlayCircleOutline, IoRepeat, IoSchoolOutline, IoSpeedometerOutline, IoTimeOutline } from 'react-icons/io5';
+import {
+  IoBookOutline,
+  IoContrastOutline,
+  IoPhonePortraitOutline,
+  IoInformationCircleOutline,
+  IoKeypadOutline,
+  IoPlayCircleOutline,
+  IoRepeat,
+  IoSchoolOutline,
+  IoSpeedometerOutline,
+  IoTimeOutline
+} from 'react-icons/io5';
 import { REPEAT_LABELS } from '../../core/playlist';
 import { SKIP_SECONDS, REPOSITORY_URL, ZKAI_URL, HISTORY_LIMIT } from '../../core/config';
 import { SPEED_MAX, SPEED_MIN, SPEED_STEP } from '../../core/speed';
@@ -10,6 +21,8 @@ type Props = {
   opened: boolean;
   onClose: () => void;
   onStartTutorial: () => void;
+  /** Opens the install guide. Omit when the app is already installed. */
+  onShowInstall?: () => void;
 };
 
 type Topic = { value: string; icon: ReactNode; title: string; body: ReactNode };
@@ -83,10 +96,16 @@ const TOPICS: Topic[] = [
   {
     value: 'controls',
     icon: <IoKeypadOutline />,
-    title: 'ロック画面・キーボード操作',
+    title: 'バックグラウンド再生・ロック画面・キーボード操作',
     body: (
       <Stack gap="xs">
-        <Text size="sm">スマートフォンでは、ロック画面やイヤホンのボタンからも再生・一時停止やトラック移動ができます。</Text>
+        <Text size="sm">
+          画面を消したり、ほかのアプリに切り替えたりしても再生は続きます。「{REPEAT_LABELS.all}」「{REPEAT_LABELS.custom}」なら、画面を消したまま次のトラックへ進みます。
+        </Text>
+        <Text size="sm">
+          ロック画面・通知欄・イヤホンのボタンから、再生・一時停止、前後のトラックへの移動、シークバーでの位置移動ができます（iPhone
+          ではロック画面に秒送りのボタンの代わりにトラック移動のボタンが出ます）。
+        </Text>
         <Text size="sm">
           パソコンでは <Kbd>Space</Kbd> で再生・一時停止、<Kbd>←</Kbd> <Kbd>→</Kbd> で{SKIP_SECONDS}秒戻す・進めることができます。
         </Text>
@@ -98,6 +117,19 @@ const TOPICS: Topic[] = [
     icon: <IoContrastOutline />,
     title: '画面の明るさ（テーマ）',
     body: <Text size="sm">右上の太陽・月のアイコンから、アプリのテーマを切り替えられます。</Text>
+  },
+  {
+    value: 'install',
+    icon: <IoPhonePortraitOutline />,
+    title: 'ホーム画面に追加（アプリとして使う）',
+    body: (
+      <Stack gap="xs">
+        <Text size="sm">ホーム画面に追加すると、アドレスバーのない全画面で、アプリのように使えます。設定や履歴はそのまま引き継がれます。</Text>
+        <Text size="sm">
+          Android・パソコンの Chrome / Edge ではインストール画面から、iPhone・iPad では共有ボタンの「ホーム画面に追加」から追加できます。上の「ホーム画面に追加する」から手順を確認できます。
+        </Text>
+      </Stack>
+    )
   },
   {
     value: 'about',
@@ -121,12 +153,19 @@ const TOPICS: Topic[] = [
   }
 ];
 
-export function HelpSheet({ opened, onClose, onStartTutorial }: Props) {
+export function HelpSheet({ opened, onClose, onStartTutorial, onShowInstall }: Props) {
   return (
     <Sheet opened={opened} onClose={onClose} title="ヘルプ">
-      <Button variant="light" fullWidth leftSection={<IoSchoolOutline size={18} />} onClick={onStartTutorial} mb="sm">
-        チュートリアルをもう一度見る
-      </Button>
+      <Stack gap="xs" mb="sm">
+        <Button variant="light" fullWidth leftSection={<IoSchoolOutline size={18} />} onClick={onStartTutorial}>
+          チュートリアルをもう一度見る
+        </Button>
+        {onShowInstall && (
+          <Button variant="light" fullWidth leftSection={<IoPhonePortraitOutline size={18} />} onClick={onShowInstall}>
+            ホーム画面に追加する
+          </Button>
+        )}
+      </Stack>
       <Accordion variant="separated" radius="md" defaultValue="basic">
         {TOPICS.map((t) => (
           <Accordion.Item key={t.value} value={t.value}>

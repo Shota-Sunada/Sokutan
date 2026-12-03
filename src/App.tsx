@@ -1,17 +1,20 @@
 import { useCallback, useState } from 'react';
 import { AppShell, Stack } from '@mantine/core';
 import { SKIP_SECONDS } from './core/config';
+import { canSuggestInstall, neverSuggestInstall, snoozeInstall } from './core/install';
 import { nextTrackOnEnd } from './core/playlist';
 import { clampRate } from './core/speed';
 import { readStorage, writeStorage } from './core/storage';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useHistory } from './hooks/useHistory';
+import { useInstallPrompt } from './hooks/useInstallPrompt';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useMediaSession } from './hooks/useMediaSession';
 import { usePersistentState } from './hooks/usePersistentState';
 import { usePlaylist } from './hooks/usePlaylist';
 import { useRepeat } from './hooks/useRepeat';
 import { AppHeader } from './components/AppHeader';
+import { InstallPrompt } from './components/InstallPrompt';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { Notice } from './components/Notice';
 import { PlayerBar } from './components/PlayerBar';
@@ -30,15 +33,29 @@ const loadRate = (raw: string | undefined) => (Number(raw) > 0 ? clampRate(Numbe
 function App() {
   const [rate, setRate] = usePersistentState('playbackRate', loadRate);
   const history = useHistory();
-  const playlist = usePlaylist({ onEnter: history.record });
+  const player = useAudioPlayer({ playbackRate: rate });
+  const playlist = usePlaylist({
+    onChange: (position, src) => {
+      // Started right here (not in an effect) so that continuous play keeps going with the screen off.
+      player.load(src);
+      if (src) history.record(position);
+    }
+  });
   const repeat = useRepeat(playlist.total);
-  const player = useAudioPlayer({ src: playlist.src, playId: playlist.playId, playbackRate: rate });
 
   const { trackNo } = playlist.position;
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [tutorialOpened, setTutorialOpened] = useState(() => readStorage('tutorialDone') !== '1');
   const closeSheet = useCallback(() => setSheet(null), []);
 
+  // Install suggestion: from the second visit on (not together with the tutorial), unless snoozed or turned off.
+  const pwa = useInstallPrompt();
+  const [installSuggestible] = useState(() => readStorage('tutorialDone') === '1' && canSuggestInstall());
+  const [installState, setInstallState] = useState<'idle' | 'manual' | 'closed'>('idle');
+  const installSuggested = installState === 'idle' && installSuggestible && !pwa.installed && pwa.method !== 'manual' && !tutorialOpened && !sheet;
+  const installOpened = installSuggested || installState === 'manual';
+
+  // Runs inside the audio element's `ended` event, so the next track starts even in the background.
   function handleEnded() {
     const next = nextTrackOnEnd(repeat.mode, repeat.range, trackNo, playlist.total);
     if (next !== null) playlist.selectTrack(next);
@@ -49,16 +66,23 @@ function App() {
     writeStorage('tutorialDone', '1');
   }
 
-  useMediaSession(playlist.hasTrack ? { title: `${trackNo}. ${playlist.trackTitle}`, artist: playlist.audioName, album: playlist.book.title } : null, {
+  async function handleInstall() {
+    const suggested = installState !== 'manual';
+    setInstallState('closed');
+    const accepted = await pwa.install();
+    if (!accepted && suggested) snoozeInstall();
+  }
+
+  useMediaSession(playlist.hasTrack ? { title: `${trackNo}. ${playlist.trackTitle}`, artist: playlist.audioName, album: playlist.book.title } : null, player.isPlaying, {
     play: player.play,
     pause: player.pause,
     previous: () => playlist.moveTrack(-1),
     next: () => playlist.moveTrack(1),
-    seekBackward: () => player.skip(-SKIP_SECONDS),
-    seekForward: () => player.skip(SKIP_SECONDS)
+    skip: (offset, direction) => player.skip((offset ?? SKIP_SECONDS) * direction),
+    seekTo: player.seek
   });
 
-  useKeyboardShortcuts(playlist.hasTrack && !sheet && !tutorialOpened, {
+  useKeyboardShortcuts(playlist.hasTrack && !sheet && !tutorialOpened && !installOpened, {
     toggle: player.toggle,
     back: () => player.skip(-SKIP_SECONDS),
     forward: () => player.skip(SKIP_SECONDS)
@@ -133,9 +157,33 @@ function App() {
           closeSheet();
           setTutorialOpened(true);
         }}
+        onShowInstall={
+          pwa.installed
+            ? undefined
+            : () => {
+                closeSheet();
+                setInstallState('manual');
+              }
+        }
       />
 
       <Tutorial opened={tutorialOpened} onClose={closeTutorial} />
+
+      <InstallPrompt
+        opened={installOpened}
+        method={pwa.method}
+        suggested={installState !== 'manual'}
+        onInstall={handleInstall}
+        onClose={() => setInstallState('closed')}
+        onLater={() => {
+          snoozeInstall();
+          setInstallState('closed');
+        }}
+        onNever={() => {
+          neverSuggestInstall();
+          setInstallState('closed');
+        }}
+      />
     </AppShell>
   );
 }

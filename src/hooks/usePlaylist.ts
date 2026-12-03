@@ -7,17 +7,18 @@ import { usePersistentState } from './usePersistentState';
 const loadBookId = (raw: string | undefined): BookId => (isBookId(raw) ? raw : books[0].id);
 
 type Options = {
-  /** Called every time a track starts from the user's or the repeat's choice. */
-  onEnter: (position: TrackPosition) => void;
+  /**
+   * Called synchronously on every jump, with the file to play (undefined when no track is selected).
+   * Start playback here, not in an effect, so it also works while the page is in the background.
+   */
+  onChange: (position: TrackPosition, src: string | undefined) => void;
 };
 
 /** What is selected: book, audio type and track, and moving between tracks. */
-export function usePlaylist({ onEnter }: Options) {
+export function usePlaylist({ onChange }: Options) {
   const [bookId, setBookId] = usePersistentState('BookLastSelected', loadBookId);
   const [audioId, setAudioId] = useState(0);
   const [trackNo, setTrackNo] = useState(0);
-  // Bumped on every jump, so choosing the same track again restarts it.
-  const [playId, setPlayId] = useState(0);
 
   const book = getBook(bookId);
   const total = book.sections.length;
@@ -27,21 +28,16 @@ export function usePlaylist({ onEnter }: Options) {
     setBookId(next.bookId);
     setAudioId(next.audioId);
     setTrackNo(next.trackNo);
-    if (next.trackNo > 0) {
-      setPlayId((n) => n + 1);
-      onEnter(next);
-    }
+    onChange(next, next.trackNo > 0 ? getTrackUrl(getBook(next.bookId), next.audioId, next.trackNo) : undefined);
   }
 
   return {
     book,
     total,
     position,
-    playId,
     hasTrack: trackNo > 0,
     trackTitle: getTrackTitle(book, trackNo),
     audioName: getAudio(book, audioId).name,
-    src: trackNo > 0 ? getTrackUrl(book, audioId, trackNo) : undefined,
 
     goTo,
     selectBook: (id: BookId) => goTo({ bookId: id, audioId: 0, trackNo: 0 }),

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { isIOS } from '../core/platform';
 
 type Metadata = { title: string; artist: string; album: string };
 
@@ -7,36 +8,67 @@ type Handlers = {
   pause: () => void;
   previous: () => void;
   next: () => void;
-  seekBackward: () => void;
-  seekForward: () => void;
+  /** Seconds to move; negative goes back. `offset` is what the OS asked for, if anything. */
+  skip: (offset: number | undefined, direction: -1 | 1) => void;
+  seekTo: (time: number) => void;
 };
 
-/** Lock-screen, notification and headphone controls. */
-export function useMediaSession(metadata: Metadata | null, handlers: Handlers) {
+const ARTWORK: MediaImage[] = [
+  { src: `${import.meta.env.BASE_URL}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
+  { src: `${import.meta.env.BASE_URL}icons/icon-512.png`, sizes: '512x512', type: 'image/png' }
+];
+
+function setHandler(action: MediaSessionAction, handler: MediaSessionActionHandler | null) {
+  try {
+    navigator.mediaSession.setActionHandler(action, handler);
+  } catch {
+    // action not supported by this browser
+  }
+}
+
+/**
+ * Lock-screen, notification and headphone controls.
+ * The playback position for the seek bar is reported by useAudioPlayer.
+ */
+export function useMediaSession(metadata: Metadata | null, isPlaying: boolean, handlers: Handlers) {
   const { title, artist, album } = metadata ?? {};
+  const hasTrack = Boolean(title);
 
+  // Handlers are read through a ref, so they are registered once but always see current state.
+  const handlersRef = useRef(handlers);
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !title) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album });
-  }, [title, artist, album]);
+    handlersRef.current = handlers;
+  });
 
-  // Re-registered every render so the handlers always see current state.
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
-    const actions: [MediaSessionAction, () => void][] = [
-      ['play', handlers.play],
-      ['pause', handlers.pause],
-      ['previoustrack', handlers.previous],
-      ['nexttrack', handlers.next],
-      ['seekbackward', handlers.seekBackward],
-      ['seekforward', handlers.seekForward]
+    navigator.mediaSession.metadata = title ? new MediaMetadata({ title, artist, album, artwork: ARTWORK }) : null;
+  }, [title, artist, album]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.playbackState = !hasTrack ? 'none' : isPlaying ? 'playing' : 'paused';
+  }, [hasTrack, isPlaying]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const h = () => handlersRef.current;
+    const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
+      ['play', () => h().play()],
+      ['pause', () => h().pause()],
+      ['stop', () => h().pause()],
+      ['previoustrack', () => h().previous()],
+      ['nexttrack', () => h().next()],
+      ['seekto', (d) => d.seekTime !== undefined && h().seekTo(d.seekTime)]
     ];
-    for (const [action, handler] of actions) {
-      try {
-        navigator.mediaSession.setActionHandler(action, handler);
-      } catch {
-        // action not supported by this browser
-      }
+    // iOS shows either skip buttons or previous/next track buttons, never both.
+    // Track buttons are more useful there, and the seek bar covers fine adjustments.
+    if (!isIOS()) {
+      actions.push(['seekbackward', (d) => h().skip(d.seekOffset, -1)], ['seekforward', (d) => h().skip(d.seekOffset, 1)]);
     }
-  });
+    for (const [action, handler] of actions) setHandler(action, handler);
+    return () => {
+      for (const [action] of actions) setHandler(action, null);
+    };
+  }, []);
 }

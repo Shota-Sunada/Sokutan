@@ -2,7 +2,7 @@
  * localStorage keys. The names are kept from earlier versions so that
  * settings saved by users carry over.
  */
-export type StorageKey = 'BookLastSelected' | 'repeatMode' | 'playbackRate' | 'customRepeatStart' | 'customRepeatEnd' | 'history' | 'tutorialDone';
+export type StorageKey = 'BookLastSelected' | 'repeatMode' | 'playbackRate' | 'customRepeatStart' | 'customRepeatEnd' | 'history' | 'tutorialDone' | 'installPrompt';
 
 // localStorage can throw (private mode, storage disabled); the app works without it.
 

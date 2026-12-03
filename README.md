@@ -2,17 +2,17 @@
 
 Z会『速読英単語』シリーズの公式配信音声を、トラック選択・速度変更・リピート付きで聴けるブラウザ用プレイヤーです。
 
-> A small React web app for playing the official audio of the Z-kai *Sokudoku Eitango* (速読英単語) textbooks, with track selection, playback-speed control, repeat modes and history.
+> A small React web app for playing the official audio of the Z-kai _Sokudoku Eitango_ (速読英単語) textbooks, with track selection, playback-speed control, repeat modes and history.
 
 使い方は、アプリ右上の「？」から開けるヘルプで確認できます。初めて開いたときはチュートリアルが表示されます。
 
 ## 対応教材
 
-| 教材 | 音声の種類 |
-| --- | --- |
-| 速読英単語 入門編 改訂第3版 | 英文（アメリカ英語 / イギリス英語） |
+| 教材                        | 音声の種類                                                       |
+| --------------------------- | ---------------------------------------------------------------- |
+| 速読英単語 入門編 改訂第3版 | 英文（アメリカ英語 / イギリス英語）                              |
 | 速読英単語 必修編 改訂第8版 | 英文（米 / 英）、単語（英語のみ / 英→日 / 日→英）、例文（英→日） |
-| 速読英単語 上級編 改訂第5版 | 英文（米 / 英）、単語（英→日）、例文（英→日） |
+| 速読英単語 上級編 改訂第5版 | 英文（米 / 英）、単語（英→日）、例文（英→日）                    |
 
 音声ファイルはこのリポジトリには含まれておらず、Z会のサーバー（`ex2.zkai.co.jp`）から直接読み込みます。
 
@@ -25,7 +25,9 @@ Z会『速読英単語』シリーズの公式配信音声を、トラック選�
 - 再生履歴（直近20件）から再開
 - アプリ内ヘルプと、初回表示のチュートリアル（ヘルプからいつでも再表示可）
 - ライト / ダーク / システムに合わせる のテーマ切り替え
-- ロック画面・イヤホンからの操作（Media Session API）、PC のキーボード操作（Space / ← / →）
+- ホーム画面に追加してアプリとして使える（PWA）。未インストールのユーザーには、2回目以降の訪問時に追加方法を案内
+- バックグラウンド再生（画面オフでも連続再生・範囲指定リピートが次のトラックへ進む）
+- ロック画面・通知欄・イヤホンからの操作（Media Session API：再生/一時停止・前後のトラック・シークバー・アートワーク）、PC のキーボード操作（Space / ← / →）
 - 最後に選んだ教材・再生速度・リピート設定・履歴・テーマはブラウザの `localStorage` に保存されます
 
 ## 開発
@@ -37,20 +39,24 @@ npm install
 npm run dev       # 開発サーバーを起動
 ```
 
-| コマンド | 内容 |
-| --- | --- |
-| `npm run dev` | Vite 開発サーバーを起動 |
-| `npm run build` | 型チェック (`tsc -b`) と本番ビルド（`dist/` に出力） |
-| `npm run preview` | ビルド結果をローカルで確認 |
-| `npm run lint` | ESLint を実行 |
-| `npm run format` | Prettier で全ファイルを整形 |
-| `npm run deploy` | ビルドして `dist/` を `gh-pages` ブランチへ公開 |
+| コマンド          | 内容                                                 |
+| ----------------- | ---------------------------------------------------- |
+| `npm run dev`     | Vite 開発サーバーを起動                              |
+| `npm run build`   | 型チェック (`tsc -b`) と本番ビルド（`dist/` に出力） |
+| `npm run preview` | ビルド結果をローカルで確認                           |
+| `npm run lint`    | ESLint を実行                                        |
+| `npm run format`  | Prettier で全ファイルを整形                          |
+| `npm run deploy`  | ビルドして `dist/` を `gh-pages` ブランチへ公開      |
 
 技術スタック: React 19 / TypeScript / Vite / [Mantine](https://mantine.dev/)（UI）/ react-icons。音声再生はブラウザ標準の `<audio>` 要素を使っています。
 
 ### ディレクトリ構成
 
 ```
+public/
+├── manifest.webmanifest  # PWA の設定（名前・アイコンなど）
+├── sw.js                 # Service Worker（ネットワーク優先。音声はキャッシュしない）
+└── icons/                # アプリアイコン
 src/
 ├── App.tsx               # 各フックと画面部品をつなぐだけのルート
 ├── main.tsx              # エントリーポイント（MantineProvider）
@@ -62,6 +68,7 @@ src/
 │   ├── speed.ts          # 再生速度の範囲・プリセット
 │   ├── storage.ts        # localStorage のキーと読み書き
 │   ├── config.ts         # スキップ秒数・履歴件数などの定数
+│   ├── install.ts        # インストール案内の「あとで」「今後表示しない」
 │   ├── format.ts         # 時間・速度の表示形式
 │   ├── types.ts          # 型定義
 │   └── crown.ts          # CROWN 対応用（未実装）
@@ -72,11 +79,13 @@ src/
 │   ├── useHistory.ts           # 再生履歴
 │   ├── usePersistentState.ts   # localStorage に保存される useState
 │   ├── useMediaSession.ts      # ロック画面・イヤホン操作
-│   └── useKeyboardShortcuts.ts # キーボード操作
+│   ├── useKeyboardShortcuts.ts # キーボード操作
+│   └── useInstallPrompt.ts     # PWA のインストール可否・インストール実行
 └── components/
     ├── AppHeader.tsx, ColorSchemeMenu.tsx, SourcePicker.tsx, NowPlayingCard.tsx,
     ├── SpeedControl.tsx, RepeatControl.tsx, PlayerBar.tsx, Panel.tsx, Notice.tsx
     ├── Tutorial.tsx      # 初回チュートリアル
+    ├── InstallPrompt.tsx # ホーム画面への追加案内
     └── sheets/           # トラック一覧・履歴・ヘルプ（スマホは下から、PC はダイアログ）
 ```
 
