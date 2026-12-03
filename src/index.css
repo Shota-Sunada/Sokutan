@@ -1,43 +1,14 @@
-@import 'tailwindcss';
-
-@layer base, components;
-
-@layer base {
-  * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
-@layer components {
-  input[type='range'] {
-    appearance: none;
-    width: 200px;
-    height: 5px;
-    border-radius: 9999px;
-    background: linear-gradient(90deg, #868686 33.3%, #dddddd 33.3%);
-    cursor: pointer;
-  }
+button {
+  touch-action: manipulation;
+}
 
-  /* Chrome, Safari, Edge */
-  input[type='range']::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 9999px;
-    background: #868686;
-    box-shadow: rgba(134, 134, 134, 0.5) 0 0 5px;
-  }
-
-  /* Firefox */
-  input[type='range']::-moz-range-thumb {
-    border: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 9999px;
-    background: #868686;
-    box-shadow: rgba(134, 134, 134, 0.5) 0 0 5px;
-  }
+/* Mantine gives disabled buttons a filled background; keep subtle icons flat. */
+.mantine-ActionIcon-root[data-variant='subtle']:disabled,
+.mantine-ActionIcon-root[data-variant='subtle'][data-disabled] {
+  background: transparent;
 }
